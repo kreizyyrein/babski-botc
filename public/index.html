@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>BABSKI-BOTC — Student Companion Simulator</title>
+  <style>
+    :root {
+      --bg: #04070e;
+      --panel: #0b1220;
+      --neon: #00e5ff;
+      --neon-strong: #38bdf8;
+      --neon-dim: rgba(0, 229, 255, 0.22);
+      --text: #e6f7ff;
+      --muted: #7aa2b8;
+      --accent-alarm: #c084fc;
+      --accent-quiz: #34d399;
+      --accent-hw: #fbbf24;
+      --accent-sched: #fb7185;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 35%, #091326 0%, var(--bg) 72%);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .bezel {
+      position: relative;
+      width: min(94vw, 920px);
+      height: min(86vh, 540px);
+      background: var(--bg);
+      border-radius: 34px;
+      border: 2px solid rgba(0, 229, 255, 0.28);
+      box-shadow:
+        0 0 0 6px #060a12,
+        0 0 45px rgba(0, 229, 255, 0.16),
+        inset 0 0 60px rgba(0, 0, 0, 0.9);
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    .hud {
+      position: absolute;
+      top: 14px;
+      left: 20px;
+      right: 20px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .hud-right {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .chip {
+      background: rgba(11, 18, 32, 0.78);
+      border: 1px solid rgba(0, 229, 255, 0.25);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .chip.active {
+      border-color: var(--neon);
+      box-shadow: 0 0 12px var(--neon-dim);
+    }
+
+    .face-layer {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+    }
+
+    .face-layer.hidden {
+      opacity: 0;
+      transform: translateY(-28%) scale(0.94);
+      pointer-events: none;
+    }
+
+    .eyes-stage {
+      position: relative;
+      width: 100%;
+      height: 72%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .eyes-pair {
+      display: flex;
+      align-items: center;
+      gap: clamp(36px, 8vw, 92px);
+      transform: translate3d(0, 0, 0);
+      will-change: transform;
+    }
+
+    .eye {
+      width: clamp(110px, 19vw, 195px);
+      height: clamp(135px, 27vw, 240px);
+      background: linear-gradient(180deg, #7ef6ff 0%, var(--neon) 45%, #0284c7 100%);
+      border-radius: 44px;
+      box-shadow:
+        0 0 22px var(--neon),
+        0 0 54px rgba(0, 229, 255, 0.65),
+        0 0 95px rgba(56, 189, 248, 0.35),
+        inset 0 0 18px rgba(255, 255, 255, 0.45);
+      transition:
+        height 0.28s ease,
+        width 0.28s ease,
+        border-radius 0.28s ease,
+        transform 0.22s ease,
+        background 0.28s ease,
+        box-shadow 0.28s ease;
+    }
+
+    .face-layer.blink .eye {
+      height: 12px !important;
+      border-radius: 999px !important;
+    }
+
+    .face-layer.emo-dreamy .eye {
+      height: clamp(64px, 12vw, 108px);
+      border-radius: 999px 999px 36px 36px;
+      background: linear-gradient(180deg, #e9d5ff 0%, var(--accent-alarm) 65%, #6d28d9 100%);
+      box-shadow: 0 0 28px var(--accent-alarm), 0 0 70px rgba(192, 132, 252, 0.55);
+    }
+
+    .face-layer.emo-calm .eye {
+      height: clamp(42px, 8vw, 68px);
+      border-radius: 26px;
+      background: linear-gradient(180deg, #a7f3d0 0%, var(--accent-quiz) 70%, #047857 100%);
+      box-shadow: 0 0 26px var(--accent-quiz), 0 0 65px rgba(52, 211, 153, 0.5);
+    }
+
+    .face-layer.emo-soft .eye {
+      height: clamp(102px, 19vw, 168px);
+      border-radius: 56px 56px 42px 42px;
+      background: linear-gradient(180deg, #fef08a 0%, var(--accent-hw) 70%, #b45309 100%);
+      box-shadow: 0 0 26px var(--accent-hw), 0 0 65px rgba(251, 191, 36, 0.5);
+    }
+
+    .face-layer.emo-shy .eye {
+      width: clamp(96px, 16vw, 165px);
+      height: clamp(82px, 15vw, 132px);
+      border-radius: 40px;
+      background: linear-gradient(180deg, #fecdd3 0%, var(--accent-sched) 70%, #be123c 100%);
+      box-shadow: 0 0 26px var(--accent-sched), 0 0 65px rgba(251, 113, 133, 0.5);
+    }
+
+    .face-layer.emo-shy .eye.left { transform: rotate(8deg); }
+    .face-layer.emo-shy .eye.right { transform: rotate(-8deg); }
+
+    .subtitle {
+      position: absolute;
+      bottom: 44px;
+      max-width: 82%;
+      text-align: center;
+      font-size: clamp(14px, 2vw, 18px);
+      color: var(--text);
+      text-shadow: 0 0 14px rgba(0, 229, 255, 0.45);
+      padding: 8px 16px;
+      border-radius: 14px;
+      background: rgba(4, 7, 14, 0.62);
+      border: 1px solid rgba(0, 229, 255, 0.14);
+    }
+
+    .swipe-hint {
+      position: absolute;
+      bottom: 14px;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .menu-layer {
+      position: absolute;
+      inset: 0;
+      padding: 58px 26px 26px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+      background: var(--bg);
+      transform: translateY(100%);
+      opacity: 0;
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+      pointer-events: none;
+    }
+
+    .menu-layer.open {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .app-btn {
+      border: 1.5px solid rgba(0, 229, 255, 0.28);
+      background: linear-gradient(160deg, #0d172a 0%, #070d19 100%);
+      border-radius: 24px;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .app-btn:active { transform: scale(0.97); }
+    .app-btn[data-app="ALARM"] { --c: var(--accent-alarm); }
+    .app-btn[data-app="QUIZ"] { --c: var(--accent-quiz); }
+    .app-btn[data-app="HOMEWORK"] { --c: var(--accent-hw); }
+    .app-btn[data-app="SCHEDULE"] { --c: var(--accent-sched); }
+
+    .app-btn:hover {
+      border-color: var(--c);
+      box-shadow: 0 0 26px color-mix(in srgb, var(--c) 35%, transparent);
+    }
+
+    .app-badge {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: var(--c);
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+    }
+
+    .app-title {
+      font-size: clamp(18px, 3vw, 26px);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    .app-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .drawer {
+      position: absolute;
+      inset: 52px 20px 18px;
+      z-index: 30;
+      background: rgba(8, 14, 26, 0.96);
+      border: 1px solid rgba(0, 229, 255, 0.35);
+      border-radius: 22px;
+      padding: 18px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      backdrop-filter: blur(10px);
+    }
+
+    .drawer.open { display: flex; }
+
+    .drawer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+
+    .drawer-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    input {
+      flex: 1;
+      background: #040812;
+      border: 1px solid rgba(0, 229, 255, 0.3);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .action-btn {
+      background: var(--neon);
+      color: #031018;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .output {
+      flex: 1;
+      overflow: auto;
+      background: #040812;
+      border-radius: 14px;
+      padding: 12px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #cfefff;
+      white-space: pre-wrap;
+    }
+
+    .start-gate {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      background: rgba(4, 7, 14, 0.86);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .start-gate.show { display: flex; }
+  </style>
+</head>
+<body>
+  <div class="bezel" id="bezel">
+    <div class="hud">
+      <span id="statusLabel">BABSKI-BOTC • TRACKING</span>
+      <div class="hud-right">
+        <button class="chip active" id="autoTrackBtn" type="button">Auto Face: ON</button>
+        <button class="chip" id="voiceTestBtn" type="button">Test Voice</button>
+      </div>
+    </div>
+
+    <section class="face-layer" id="faceLayer" aria-label="BABSKI robot eyes">
+      <div class="eyes-stage">
+        <div class="eyes-pair" id="eyesPair">
+          <div class="eye left"></div>
+          <div class="eye right"></div>
+        </div>
+      </div>
+      <div class="subtitle" id="subtitle">Hey! I'm BABSKI-BOTC. Ready to study?</div>
+      <div class="swipe-hint">Swipe up for apps • Move cursor/finger to test tracking</div>
+    </section>
+
+    <section class="menu-layer" id="menuLayer" aria-label="Student apps">
+      <button class="app-btn" data-app="ALARM" type="button">
+        <span class="app-badge">DREAMY</span>
+        <span class="app-title">ALARM</span>
+        <span class="app-sub">Study timers &amp; wake alerts</span>
+      </button>
+      <button class="app-btn" data-app="QUIZ" type="button">
+        <span class="app-badge">CALM</span>
+        <span class="app-title">QUIZ</span>
+        <span class="app-sub">Rapid recall &amp; AI practice</span>
+      </button>
+      <button class="app-btn" data-app="HOMEWORK" type="button">
+        <span class="app-badge">SOFT</span>
+        <span class="app-title">HOMEWORK</span>
+        <span class="app-sub">Step-by-step AI study help</span>
+      </button>
+      <button class="app-btn" data-app="SCHEDULE" type="button">
+        <span class="app-badge">SHY</span>
+        <span class="app-title">SCHEDULE</span>
+        <span class="app-sub">Classes &amp; due dates</span>
+      </button>
+    </section>
+
+    <div class="drawer" id="drawer">
+      <div class="drawer-top">
+        <span id="drawerTitle">BABSKI AI</span>
+        <button class="chip" id="closeDrawerBtn" type="button">Back to Face</button>
+      </div>
+      <div class="drawer-row">
+        <input id="promptInput" type="text" placeholder="Ask a homework or quiz question..." />
+        <button class="action-btn" id="askBtn" type="button">Ask</button>
+      </div>
+      <div class="output" id="drawerOutput">Ready for your question.</div>
+    </div>
+
+    <div class="start-gate" id="startGate">
+      <div style="font-size:18px;font-weight:700;">Tap to Wake BABSKI-BOTC</div>
+      <button class="action-btn" id="wakeBtn" type="button">Start &amp; Greet</button>
+    </div>
+  </div>
+
+  <script>
+    async function askBabskiAI(prompt, context = "HOMEWORK") {
+      const res = await fetch("/api/babski", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt, context }),
+      });
+      if (!res.ok) return "Oops, I had trouble reaching my AI brain.";
+      const data = await res.json();
+      return data.reply;
+    }
+
+    const VOICE_CONFIG = { rate: 1.25, pitch: 1.45, volume: 1.0 };
+
+    function pickEnergeticVoice() {
+      if (!("speechSynthesis" in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      const preferred = [
+        /google us english/i,
+        /microsoft ana/i,
+        /samantha/i,
+        /daniel/i,
+        /en[-_](us|gb)/i,
+      ];
+      for (const rx of preferred) {
+        const match = voices.find((v) => rx.test(v.name) || rx.test(v.lang));
+        if (match) return match;
+      }
+      return voices[0] || null;
+    }
+
+    function speak(text) {
+      subtitleEl.textContent = text;
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      const voice = pickEnergeticVoice();
+      if (voice) utter.voice = voice;
+      utter.rate = VOICE_CONFIG.rate;
+      utter.pitch = VOICE_CONFIG.pitch;
+      utter.volume = VOICE_CONFIG.volume;
+      window.speechSynthesis.speak(utter);
+    }
+
+    const bezel = document.getElementById("bezel");
+    const faceLayer = document.getElementById("faceLayer");
+    const eyesPair = document.getElementById("eyesPair");
+    const menuLayer = document.getElementById("menuLayer");
+    const drawer = document.getElementById("drawer");
+    const drawerTitle = document.getElementById("drawerTitle");
+    const drawerOutput = document.getElementById("drawerOutput");
+    const promptInput = document.getElementById("promptInput");
+    const subtitleEl = document.getElementById("subtitle");
+    const statusLabel = document.getElementById("statusLabel");
+    const autoTrackBtn = document.getElementById("autoTrackBtn");
+    const startGate = document.getElementById("startGate");
+
+    const APP_EMOTIONS = {
+      ALARM: { emo: "emo-dreamy", line: "Alarm mode! Dreamy eyes on—time for a power nap or study timer?" },
+      QUIZ: { emo: "emo-calm", line: "Quiz time! Calm and focused. Let's test what you know!" },
+      HOMEWORK: { emo: "emo-soft", line: "Homework helper ready! Soft mode on—we've got this!" },
+      SCHEDULE: { emo: "emo-shy", line: "Checking your schedule... don't peek at my overdue tasks!" },
+    };
+
+    let isMenuOpen = false;
+    let autoTrack = true;
+    let targetX = 0, targetY = 0;
+    let currentX = 0, currentY = 0;
+    let simPhase = 0;
+
+    function setEmotion(cls) {
+      faceLayer.classList.remove("emo-dreamy", "emo-calm", "emo-soft", "emo-shy");
+      if (cls) faceLayer.classList.add(cls);
+    }
+
+    function openMenu() {
+      isMenuOpen = true;
+      drawer.classList.remove("open");
+      faceLayer.classList.add("hidden");
+      menuLayer.classList.add("open");
+      statusLabel.textContent = "BABSKI-BOTC • APPS";
+    }
+
+    function closeMenu() {
+      isMenuOpen = false;
+      drawer.classList.remove("open");
+      menuLayer.classList.remove("open");
+      faceLayer.classList.remove("hidden");
+      statusLabel.textContent = "BABSKI-BOTC • TRACKING";
+    }
+
+    function animateLoop() {
+      simPhase += 0.018;
+      const rect = bezel.getBoundingClientRect();
+      const maxX = Math.max(40, rect.width * 0.16);
+      const maxY = Math.max(16, rect.height * 0.06);
+
+      if (autoTrack) {
+        targetX = Math.sin(simPhase) * maxX;
+        targetY = Math.sin(simPhase * 2.0) * (maxY * 0.45);
+      }
+
+      currentX += (targetX - currentX) * 0.08;
+      currentY += (targetY - currentY) * 0.08;
+      eyesPair.style.transform = `translate3d(${currentX.toFixed(1)}px, ${currentY.toFixed(1)}px, 0)`;
+      requestAnimationFrame(animateLoop);
+    }
+
+    setInterval(() => {
+      if (isMenuOpen) return;
+      faceLayer.classList.add("blink");
+      setTimeout(() => faceLayer.classList.remove("blink"), 140);
+    }, 3800);
+
+    let pointerStartY = null;
+    let pointerId = null;
+
+    bezel.addEventListener("pointerdown", (e) => {
+      pointerStartY = e.clientY;
+      pointerId = e.pointerId;
+      if (!autoTrack) {
+        const r = bezel.getBoundingClientRect();
+        targetX = ((e.clientX - r.left) / r.width - 0.5) * r.width * 0.34;
+        targetY = ((e.clientY - r.top) / r.height - 0.5) * r.height * 0.14;
+      }
+    });
+
+    bezel.addEventListener("pointermove", (e) => {
+      if (autoTrack || isMenuOpen) return;
+      const r = bezel.getBoundingClientRect();
+      targetX = ((e.clientX - r.left) / r.width - 0.5) * r.width * 0.34;
+      targetY = ((e.clientY - r.top) / r.height - 0.5) * r.height * 0.14;
+    });
+
+    bezel.addEventListener("pointerup", (e) => {
+      if (pointerStartY === null || e.pointerId !== pointerId) return;
+      const dy = e.clientY - pointerStartY;
+      pointerStartY = null;
+      pointerId = null;
+
+      if (dy < -55 && !isMenuOpen) {
+        openMenu();
+      } else if (dy > 55 && isMenuOpen) {
+        closeMenu();
+        setEmotion("");
+        speak("Back to your face! Still tracking you.");
+      }
+    });
+
+    let currentAppContext = "HOMEWORK";
+
+    menuLayer.querySelectorAll(".app-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const app = btn.dataset.app;
+        const cfg = APP_EMOTIONS[app];
+        currentAppContext = app;
+        setEmotion(cfg.emo);
+        closeMenu();
+        speak(cfg.line);
+
+        if (app === "HOMEWORK" || app === "QUIZ") {
+          drawerTitle.textContent = `BABSKI ${app} AI`;
+          drawerOutput.textContent = "Thinking...";
+          drawer.classList.add("open");
+          const reply = await askBabskiAI("", app);
+          drawerOutput.textContent = reply;
+          speak(reply);
+        }
+      });
+    });
+
+    document.getElementById("closeDrawerBtn").addEventListener("click", () => {
+      drawer.classList.remove("open");
+      setEmotion("");
+    });
+
+    document.getElementById("askBtn").addEventListener("click", async () => {
+      const q = promptInput.value.trim();
+      drawerOutput.textContent = "Thinking...";
+      const reply = await askBabskiAI(q, currentAppContext);
+      drawerOutput.textContent = reply;
+      speak(reply);
+    });
+
+    autoTrackBtn.addEventListener("click", () => {
+      autoTrack = !autoTrack;
+      autoTrackBtn.textContent = `Auto Face: ${autoTrack ? "ON" : "OFF"}`;
+      autoTrackBtn.classList.toggle("active", autoTrack);
+    });
+
+    document.getElementById("voiceTestBtn").addEventListener("click", () => {
+      speak("Whoa! Swipe up to see my apps, and swipe down to bring my face back!");
+    });
+
+    function greetUser() {
+      startGate.classList.remove("show");
+      speak("Yo! BABSKI-BOTC is online! Swipe up whenever you need my study apps.");
+    }
+
+    window.addEventListener("load", () => {
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.getVoices();
+      }
+      animateLoop();
+      greetUser();
+      setTimeout(() => {
+        if ("speechSynthesis" in window && !window.speechSynthesis.speaking) {
+          startGate.classList.add("show");
+        }
+      }, 900);
+    });
+
+    document.getElementById("wakeBtn").addEventListener("click", greetUser);
+  </script>
+</body>
+</html>
